@@ -7,6 +7,17 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+### Added
+
+- `LightProgram::to_keypoints()` decodes a light program into
+  `ColorKeypoint`s, and `LightProgram::from_keypoints()` encodes keypoints
+  into a light program without loops.
+- `RgbColor::to_linear_rgba()` and `RgbColor::from_linear_rgba()` convert
+  between 8-bit colors and `LinearRgba` colors.
+- `colors::LinearRgba` is a color in linear sRGB with alpha, with `f32`
+  components. The type is an alias of a type of the `palette` crate. The
+  crate depends on `palette` now, and `palette` is part of the public API.
+
 ### Fixed
 
 - An RTH plan block with a scale factor of zero is an empty plan, like a

@@ -121,6 +121,9 @@ pub fn light_program(program: &LightProgram<'_>) {
         black_box(player.seek(t));
         black_box(player.next_timestamp());
     }
+    if let Ok(keypoints) = program.to_keypoints() {
+        let _ = black_box(LightProgram::from_keypoints(&keypoints));
+    }
 }
 
 pub fn yaw_control(ctrl: &YawControl<'_>) {

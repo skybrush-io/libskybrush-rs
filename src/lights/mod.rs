@@ -5,7 +5,17 @@
 //! command at a time. Malformed bytecode does not make the program invalid:
 //! execution stops at the first command that cannot be executed, and the
 //! current color is held.
+//!
+//! [`LightProgram::to_keypoints`] decodes a light program into
+//! [`ColorKeypoint`]s, and [`LightProgram::from_keypoints`] encodes keypoints
+//! into a light program. Tools that edit or convert light programs use them.
+//! The decoder executes the bytecode independently of the player, and gives
+//! the same colors. The decoder is strict. It rejects malformed bytecode, and
+//! light programs that the player cannot play to their end.
 
+mod color;
+mod decoder;
+mod encoder;
 mod player;
 
 use alloc::borrow::Cow;
@@ -13,6 +23,8 @@ use alloc::collections::TryReserveError;
 use alloc::vec::Vec;
 use core::{error, fmt};
 
+pub use color::ColorKeypoint;
+pub use decoder::MAX_COMMAND_COUNT;
 pub use player::LightPlayer;
 
 use crate::colors::RgbColor;
@@ -36,7 +48,7 @@ mod opcodes {
     pub const LOOP_END: u8 = 0x0d;
 }
 
-/// Why a light program could not be read or created.
+/// Why a light program could not be read, created, decoded or encoded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum LightProgramError {
@@ -44,6 +56,23 @@ pub enum LightProgramError {
     File(BinaryFileError),
     /// Memory could not be allocated.
     OutOfMemory,
+    /// The bytecode ended within the arguments of a command, or within a loop.
+    Truncated,
+    /// The bytecode contained a command with the given opcode that the player
+    /// does not know.
+    UnknownCommand(u8),
+    /// A duration or a time instant in the bytecode did not fit into 32 bits.
+    DurationTooLong,
+    /// Loops were nested deeper than the player supports.
+    TooManyNestedLoops,
+    /// The light program contained an infinite loop.
+    InfiniteLoop,
+    /// The light program executed more than [`MAX_COMMAND_COUNT`] commands.
+    TooManyCommands,
+    /// The keypoints to encode were not sorted by time.
+    UnsortedKeypoints,
+    /// A keypoint to encode had a negative or non-finite time instant.
+    InvalidKeypointTime,
 }
 
 impl fmt::Display for LightProgramError {
@@ -51,6 +80,32 @@ impl fmt::Display for LightProgramError {
         match self {
             Self::File(_) => f.write_str("the show file could not be read"),
             Self::OutOfMemory => f.write_str("out of memory"),
+            Self::Truncated => f.write_str("the light program ended unexpectedly"),
+            Self::UnknownCommand(opcode) => {
+                write!(
+                    f,
+                    "the light program contained an unknown command: 0x{opcode:02x}"
+                )
+            }
+            Self::DurationTooLong => {
+                f.write_str("the light program contained a duration that was too long")
+            }
+            Self::TooManyNestedLoops => write!(
+                f,
+                "the light program contained loops nested deeper than {} levels",
+                decoder::MAX_LOOP_DEPTH
+            ),
+            Self::InfiniteLoop => f.write_str("the light program contained an infinite loop"),
+            Self::TooManyCommands => write!(
+                f,
+                "the light program executed more than {MAX_COMMAND_COUNT} commands"
+            ),
+            Self::UnsortedKeypoints => {
+                f.write_str("the keypoints of the light program were not sorted by time")
+            }
+            Self::InvalidKeypointTime => f.write_str(
+                "a keypoint of the light program had a negative or non-finite time instant",
+            ),
         }
     }
 }
@@ -59,7 +114,15 @@ impl error::Error for LightProgramError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
             Self::File(err) => Some(err),
-            Self::OutOfMemory => None,
+            Self::OutOfMemory
+            | Self::Truncated
+            | Self::UnknownCommand(_)
+            | Self::DurationTooLong
+            | Self::TooManyNestedLoops
+            | Self::InfiniteLoop
+            | Self::TooManyCommands
+            | Self::UnsortedKeypoints
+            | Self::InvalidKeypointTime => None,
         }
     }
 }

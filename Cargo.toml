@@ -21,6 +21,9 @@ targets = ["x86_64-unknown-linux-gnu", "thumbv7em-none-eabihf"]
 
 [dependencies]
 libm = "0.2.16"
+# Colors in linear RGB with alpha. The default features need std, and the
+# math functions come from libm instead.
+palette = { version = "0.7.7", default-features = false, features = ["libm"] }
 
 [lints.rust]
 # Forbidden in the library by #![forbid(unsafe_code)] in src/lib.rs; tests may
