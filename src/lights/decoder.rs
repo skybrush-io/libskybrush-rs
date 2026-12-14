@@ -266,9 +266,8 @@ impl LightProgram<'_> {
     ///
     /// The keypoints are sorted by time, and there is at most one keypoint at
     /// each time instant. The time instants are at the 20 ms frames of the
-    /// bytecode. The colors are opaque. A light program that sets no colors has
-    /// no keypoints. The END command at the end of the bytecode is optional,
-    /// and bytes after the END command are ignored.
+    /// bytecode. The colors are opaque. The END command at the end of the
+    /// bytecode is optional, and bytes after the END command are ignored.
     ///
     /// Within a fade, the light player rounds the components of the color
     /// towards zero. A component of a color of the player may be lower by
