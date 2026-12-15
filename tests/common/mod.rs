@@ -9,6 +9,7 @@ pub mod errors;
 pub mod events;
 pub mod lights;
 pub mod oracle;
+pub mod random_lights;
 pub mod ratchet;
 pub mod values;
 

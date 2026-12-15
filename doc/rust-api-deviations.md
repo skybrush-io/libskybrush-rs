@@ -17,6 +17,8 @@ directly are also explained in the design notes of the crate documentation
   (`duration_msec`, `origin_sec`), not newtypes. This keeps ports from C
   mechanical and the arithmetic comparable with the oracle;
   `core::time::Duration` would not hold the signed origins of scenes either.
+  `ColorKeypoint::time_sec` is an exception. The time of a keypoint is an
+  `f64`.
 - **C-COLLECT.** `EventList`, `TimeAxis` and `Screenplay` do not implement
   `FromIterator` and `Extend`, which cannot report a failed allocation (see
   [Allocation](conventions.md#allocation)). They have methods that return a `Result`.
@@ -27,7 +29,8 @@ directly are also explained in the design notes of the crate documentation
   entries of the file format and the C struct.
 - **C-STRUCT-PRIVATE.** Plain data types have public fields and are not
   `#[non_exhaustive]`: the vectors, `Event`, `RthPlanEntry`, `TimeSegment`,
-  `YawSetpoint`, the statistics of trajectories and `ControlOutputTime`.
+  `YawSetpoint`, the statistics of trajectories, `ControlOutputTime` and
+  `ColorKeypoint`.
   Users build some of them with struct literals, as in C; a new field is a
   breaking change, which is accepted.
 - **C-NEWTYPE-HIDE.** `EventType` and `BinaryBlockType` expose their `u8`:
@@ -37,6 +40,10 @@ directly are also explained in the design notes of the crate documentation
   (see [Sets of flags](conventions.md#sets-of-flags)) instead of the `bitflags` crate,
   which would be a public dependency. The method names are those of
   `bitflags`, so switching later would hardly change the API.
+- **C-STABLE.** `colors::LinearRgba` is a type alias of `LinSrgba<f32>` from
+  the `palette` crate, and `ColorKeypoint` and the conversions of `RgbColor`
+  use it. `palette` is a public dependency before version 1.0. A new major
+  version of `palette` is a breaking change of this crate too.
 - **Names (C-CONV, C-ITER, C-GETTER).** Names follow the C library, by the
   rules of [Naming](conventions.md#naming), so that ports stay mechanical: e.g.
   `num_points` and `num_entries` instead of `len`, or `has_any_flag` next to

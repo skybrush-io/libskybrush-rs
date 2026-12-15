@@ -2,8 +2,24 @@
 //!
 //! The library works in RGB; RGBW colors are produced only by converting an
 //! RGB color with an [`RgbwConversion`].
+//!
+//! [`LinearRgba`] is a color with `f32` components and alpha, from the
+//! [`palette`] crate. Tools that edit or composite colors use it. The
+//! components of an [`RgbColor`] are linear too, and the conversions between
+//! the two types only scale the components.
 
 use libm::{logf, powf};
+use palette::blend::Compose;
+use palette::{LinSrgb, LinSrgba};
+
+/// A color in linear sRGB with an alpha component.
+///
+/// Each component is from 0 to 1. The color components are not premultiplied
+/// by alpha.
+pub type LinearRgba = LinSrgba<f32>;
+
+/// Opaque black. A color that is not opaque is shown over this color.
+const OPAQUE_BLACK: LinearRgba = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
 
 /// An RGB color.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -52,6 +68,32 @@ impl RgbColor {
     #[must_use]
     pub const fn new(red: u8, green: u8, blue: u8) -> Self {
         Self { red, green, blue }
+    }
+
+    /// Converts the color to an opaque [`LinearRgba`].
+    ///
+    /// The conversion only scales the components to `[0, 1]`. Converting the
+    /// result back with [`RgbColor::from_linear_rgba`] gives the same color.
+    #[must_use]
+    pub fn to_linear_rgba(self) -> LinearRgba {
+        LinSrgb::new(self.red, self.green, self.blue)
+            .into_format::<f32>()
+            .into()
+    }
+
+    /// Converts a [`LinearRgba`] to the nearest color.
+    ///
+    /// A color that is not opaque is shown over black. Components outside
+    /// `[0, 1]` are clamped. A NaN color component becomes 255, and a NaN
+    /// alpha gives black.
+    ///
+    /// # Arguments
+    ///
+    /// * `linear_color` - The color to convert.
+    #[must_use]
+    pub fn from_linear_rgba(linear_color: LinearRgba) -> Self {
+        let shown_color = linear_color.over(OPAQUE_BLACK).color.into_format::<u8>();
+        Self::new(shown_color.red, shown_color.green, shown_color.blue)
     }
 
     /// Decodes a color in RGB565 format.
